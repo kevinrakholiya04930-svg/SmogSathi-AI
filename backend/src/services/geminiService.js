@@ -182,11 +182,18 @@ export function validateChatRequest(body) {
 }
 
 export function buildContextPrompt(validated) {
+  const conversationHistory = validated.history.map(
+    (turn) => (turn.role === "model" ? "Assistant: " : "User: ") + turn.text
+  );
+
   return [
+    "Recent conversation:",
+    ...(conversationHistory.length ? conversationHistory : ["No prior conversation."]),
+    "",
     "Structured user context (JSON):",
     JSON.stringify(validated.context),
     "",
-    `User question: ${validated.message}`,
+    "User question: " + validated.message,
   ].join("\n");
 }
 
@@ -214,10 +221,6 @@ export async function generateAssistantReply(
   const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
 
   const contents = [
-    ...validated.history.map((turn) => ({
-      role: turn.role,
-      parts: [{ text: turn.text }],
-    })),
     {
       role: "user",
       parts: [{ text: buildContextPrompt(validated) }],
@@ -238,7 +241,6 @@ export async function generateAssistantReply(
         },
         contents,
         generationConfig: {
-          temperature: 0.4,
           maxOutputTokens: 700,
         },
       }),

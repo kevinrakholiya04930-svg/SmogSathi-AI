@@ -112,7 +112,7 @@ Set GEMINI_API_KEY in backend/.env to a key you control to enable chat. Gemini i
 | NODE_ENV | Backend | Runtime environment and error responses | development |
 | CORS_ORIGIN | Backend | Allowed frontend origin | http://localhost:5173 |
 | GEMINI_API_KEY | Backend | Server-side Gemini credential | Empty |
-| GEMINI_MODEL | Backend | Gemini model name | gemini-2.5-flash |
+| GEMINI_MODEL | Backend | Gemini model name | gemini-3.8-flash |
 | OPEN_METEO_AQI_BASE_URL | Backend | Air-quality API endpoint | Open-Meteo Air Quality API |
 | OPEN_METEO_GEOCODING_BASE_URL | Backend | Geocoding API endpoint | Open-Meteo Geocoding API |
 | VITE_API_BASE_URL | Frontend | Backend API base path | /api/v1 |

@@ -131,18 +131,21 @@ describe("geminiService", () => {
       {
         fetchImpl: fetchMock,
         apiKey: "test-secret-key",
-        model: "gemini-2.5-flash",
+        model: "gemini-3.8-flash",
       }
     );
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toContain("gemini-2.5-flash:generateContent");
+    expect(url).toContain("gemini-3.8-flash:generateContent");
     expect(url).not.toContain("test-secret-key");
     expect(options.headers["x-goog-api-key"]).toBe("test-secret-key");
 
     const sentBody = JSON.parse(options.body);
     expect(sentBody.system_instruction.parts[0].text).toBe(SYSTEM_INSTRUCTION);
+    expect(sentBody.contents).toHaveLength(1);
+    expect(sentBody.contents[0].role).toBe("user");
+    expect(sentBody.generationConfig).not.toHaveProperty("temperature");
     expect(sentBody.contents[0].parts[0].text).toContain("New Delhi (NCR)");
     expect(sentBody.contents[0].parts[0].text).toContain("238");
     expect(sentBody.contents[0].parts[0].text).toContain("Move exercise indoors");
@@ -174,7 +177,7 @@ describe("POST /api/v1/assistant/chat route", () => {
     const limiter = createRateLimiter({ windowMs: 60000, maxRequests: 2 });
     const mockReply = vi.fn().mockResolvedValue({
       reply: "Test response",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       generatedAt: new Date().toISOString(),
       dataStatus: "unavailable",
     });

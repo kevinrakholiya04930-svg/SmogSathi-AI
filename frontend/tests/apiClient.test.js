@@ -13,7 +13,7 @@ describe("apiClient assistant communication", () => {
       ok: true,
       json: async () => ({
         reply: "Move vigorous exercise indoors.",
-        model: "gemini-2.5-flash",
+        model: "gemini-3.8-flash",
       }),
     });
     globalThis.fetch = fetchMock;

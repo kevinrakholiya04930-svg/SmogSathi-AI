@@ -19,7 +19,7 @@ export const env = Object.freeze({
   port: parsePort(process.env.PORT, 5000),
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:5173",
   geminiApiKey: process.env.GEMINI_API_KEY || "",
-  geminiModel: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  geminiModel: process.env.GEMINI_MODEL || "gemini-3.8-flash",
   openMeteoAqiBaseUrl:
     process.env.OPEN_METEO_AQI_BASE_URL ||
     "https://air-quality-api.open-meteo.com/v1/air-quality",
