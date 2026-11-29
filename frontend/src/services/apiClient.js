@@ -4,8 +4,10 @@ import { frontendEnv } from "../config/env.js";
  * Reusable HTTP client for backend API requests.
  */
 export async function apiRequest(path, options = {}) {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const response = await fetch(`${frontendEnv.apiBaseUrl}${normalizedPath}`, {
+  const normalizedBase = frontendEnv.apiBaseUrl.replace(/\/+$/, "");
+  const normalizedPath = path.replace(/^\/+/, "");
+  const url = `${normalizedBase}/${normalizedPath}`;
+  const response = await fetch(url, {
     headers: {
       "Content-Type": "application/json",
       ...options.headers,
