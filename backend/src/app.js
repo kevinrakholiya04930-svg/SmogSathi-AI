@@ -15,7 +15,7 @@ export function createApp() {
   app.use(helmet());
   app.use(
     cors({
-      origin: env.corsOrigin,
+      origin: [env.corsOrigin, "https://smog-sathi-ai.vercel.app"],
       methods: ["GET", "POST", "OPTIONS"],
     })
   );
