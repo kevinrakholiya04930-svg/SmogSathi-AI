@@ -65,7 +65,7 @@ export function createLocalAssistantReply(validated, reason = "AI_UNAVAILABLE") 
       const impact = recommendation.expectedBenefit
         ? ` Direct impact: ${recommendation.expectedBenefit}`
         : "";
-      lines.push(`• ${title}: ${action}${impact}`);
+      lines.push(`â€¢ ${title}: ${action}${impact}`);
     }
   } else if (topics.includes("indoor")) {
     lines.push(
