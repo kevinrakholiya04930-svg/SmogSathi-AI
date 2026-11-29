@@ -1,8 +1,9 @@
 import { env } from "../config/env.js";
+import { createLocalAssistantReply } from "./assistantFallbackService.js";
 
 const GEMINI_API_BASE_URL =
   "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 12000;
+const REQUEST_TIMEOUT_MS = 8000;
 const STALE_DATA_THRESHOLD_MS = 60 * 60 * 1000;
 const PLACEHOLDER_KEYS = new Set(["", "your_gemini_api_key_here"]);
 
@@ -211,11 +212,7 @@ export async function generateAssistantReply(
   const validated = validateChatRequest(payload);
 
   if (!isGeminiConfigured(apiKey)) {
-    throw createHttpError(
-      503,
-      "AI_NOT_CONFIGURED",
-      "Gemini AI service is not configured on the server (GEMINI_API_KEY missing)."
-    );
+    return createLocalAssistantReply(validated, "AI_NOT_CONFIGURED");
   }
 
   const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
@@ -228,58 +225,56 @@ export async function generateAssistantReply(
   ];
 
   let response;
-  try {
-    response = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey.trim(),
-      },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: SYSTEM_INSTRUCTION }],
+  const requestSignal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey.trim(),
         },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 700,
-        },
-      }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const isTimeout = error?.name === "TimeoutError" || error?.name === "AbortError";
-    throw createHttpError(
-      isTimeout ? 504 : 502,
-      isTimeout ? "AI_TIMEOUT" : "AI_NETWORK_ERROR",
-      isTimeout
-        ? "Gemini AI request timed out. Deterministic recommendations remain available."
-        : "Unable to reach the Gemini AI service right now."
-    );
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: SYSTEM_INSTRUCTION }],
+          },
+          contents,
+          generationConfig: {
+            maxOutputTokens: 700,
+            thinkingConfig: {
+              thinkingLevel: "low",
+            },
+          },
+        }),
+        signal: requestSignal,
+      });
+
+      if (response.status !== 503 || attempt === 1) break;
+    } catch (error) {
+      const isTimeout =
+        error?.name === "TimeoutError" || error?.name === "AbortError";
+      return createLocalAssistantReply(
+        validated,
+        isTimeout ? "AI_TIMEOUT" : "AI_NETWORK_ERROR"
+      );
+
+    }
+
+    if (response.status === 503 && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
   }
 
   if (!response.ok) {
-    if (response.status === 429) {
-      throw createHttpError(
-        429,
-        "AI_UPSTREAM_RATE_LIMIT",
-        "Gemini AI quota or rate limit reached. Please retry shortly."
-      );
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw createHttpError(
-        502,
-        "AI_AUTH_ERROR",
-        "Gemini API key was rejected by upstream service."
-      );
-    }
-    throw createHttpError(
-      502,
-      "AI_UPSTREAM_ERROR",
-      `Gemini AI service returned status ${response.status}.`
-    );
+    const issue = response.status === 429
+      ? "AI_UPSTREAM_RATE_LIMIT"
+      : response.status === 401 || response.status === 403
+        ? "AI_AUTH_ERROR"
+        : "AI_UPSTREAM_ERROR";
+    return createLocalAssistantReply(validated, issue);
   }
 
-  const result = await response.json();
+  const result = await response.json().catch(() => ({}));
   const replyParts = result?.candidates?.[0]?.content?.parts;
   const replyText = Array.isArray(replyParts)
     ? replyParts
@@ -289,16 +284,13 @@ export async function generateAssistantReply(
     : "";
 
   if (!replyText) {
-    throw createHttpError(
-      502,
-      "AI_EMPTY_RESPONSE",
-      "Gemini AI did not return a usable answer. Please rephrase your question."
-    );
+    return createLocalAssistantReply(validated, "AI_EMPTY_RESPONSE");
   }
 
   return {
     reply: replyText,
     model,
+    source: "gemini",
     generatedAt: new Date().toISOString(),
     dataStatus: validated.context.airQuality.dataStatus,
   };

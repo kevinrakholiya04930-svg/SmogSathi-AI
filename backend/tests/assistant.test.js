@@ -69,16 +69,15 @@ describe("geminiService", () => {
     ).toThrow();
   });
 
-  it("returns 503 AI_NOT_CONFIGURED when GEMINI_API_KEY is missing or placeholder", async () => {
-    await expect(
-      generateAssistantReply(
-        { message: "Should we go for a run?" },
-        { apiKey: "your_gemini_api_key_here" }
-      )
-    ).rejects.toMatchObject({
-      statusCode: 503,
-      code: "AI_NOT_CONFIGURED",
-    });
+  it("uses local guidance when GEMINI_API_KEY is missing or a placeholder", async () => {
+    const result = await generateAssistantReply(
+      { message: "Should we go for a run?" },
+      { apiKey: "your_gemini_api_key_here" }
+    );
+
+    expect(result.source).toBe("local");
+    expect(result.providerIssue).toBe("AI_NOT_CONFIGURED");
+    expect(result.reply).toContain("SmogSathi's local guidance");
   });
 
   it("sends structured context, system_instruction, and x-goog-api-key header to Gemini", async () => {
@@ -146,6 +145,7 @@ describe("geminiService", () => {
     expect(sentBody.contents).toHaveLength(1);
     expect(sentBody.contents[0].role).toBe("user");
     expect(sentBody.generationConfig).not.toHaveProperty("temperature");
+    expect(sentBody.generationConfig.thinkingConfig.thinkingLevel).toBe("low");
     expect(sentBody.contents[0].parts[0].text).toContain("New Delhi (NCR)");
     expect(sentBody.contents[0].parts[0].text).toContain("238");
     expect(sentBody.contents[0].parts[0].text).toContain("Move exercise indoors");
@@ -153,24 +153,91 @@ describe("geminiService", () => {
     expect(result.dataStatus).toBe("available");
   });
 
-  it("maps upstream timeout errors to 504 AI_TIMEOUT", async () => {
+  it("uses local guidance when Gemini times out", async () => {
     const timeoutErr = new Error("Timed out");
     timeoutErr.name = "TimeoutError";
     const fetchMock = vi.fn().mockRejectedValue(timeoutErr);
 
-    await expect(
-      generateAssistantReply(
-        { message: "Explain today's smog" },
-        { fetchImpl: fetchMock, apiKey: "test-secret-key" }
-      )
-    ).rejects.toMatchObject({
-      statusCode: 504,
-      code: "AI_TIMEOUT",
-    });
+    const result = await generateAssistantReply(
+      {
+        message: "What indoor air hacks work?",
+        recommendations: [
+          {
+            categoryLabel: "Indoor Air Quality",
+            title: "Create a clean-air sleeping room",
+            action: "Damp-mop floors and seal obvious window gaps.",
+            expectedBenefit: "Reduces dust entering the room.",
+          },
+        ],
+      },
+      { fetchImpl: fetchMock, apiKey: "test-secret-key" }
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.source).toBe("local");
+    expect(result.providerIssue).toBe("AI_TIMEOUT");
+    expect(result.reply).toContain("Damp-mop floors");
+    expect(result.reply).toContain("Direct impact: Reduces dust entering the room.");
+  });
+
+  it("uses local guidance when Gemini returns an upstream model error", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 404 });
+    const result = await generateAssistantReply(
+      { message: "How should I change my commute?" },
+      { fetchImpl: fetchMock, apiKey: "test-secret-key" }
+    );
+
+    expect(result.source).toBe("local");
+    expect(result.providerIssue).toBe("AI_UPSTREAM_ERROR");
+    expect(result.reply).toContain("combine errands");
+  });
+  it("retries one transient Gemini 503 response", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{ content: { parts: [{ text: "Try a damp mop." }] } }],
+        }),
+      });
+
+    const result = await generateAssistantReply(
+      { message: "How can I reduce dust?" },
+      { fetchImpl: fetchMock, apiKey: "test-secret-key" }
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][1].signal).toBe(fetchMock.mock.calls[1][1].signal);
+    expect(result.reply).toBe("Try a damp mop.");
+    expect(result.source).toBe("gemini");
   });
 });
 
 describe("POST /api/v1/assistant/chat route", () => {
+  it("returns local guidance with HTTP 200 when Gemini is unavailable", async () => {
+    const testApp = express();
+    testApp.use(express.json({ limit: "32kb" }));
+    testApp.use(
+      "/api/v1/assistant",
+      createAssistantRouter({
+        generateReply: (payload) =>
+          generateAssistantReply(payload, { apiKey: "" }),
+      })
+    );
+    testApp.use(errorHandler);
+
+    const response = await invokeJsonRoute(testApp, {
+      url: "/api/v1/assistant/chat",
+      body: { message: "What indoor air hacks can I use?" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.source).toBe("local");
+    expect(response.body.model).toBe("SmogSathi Local Guidance");
+    expect(response.body.reply).toContain("low-cost indoor steps");
+  });
+
   it("enforces rate limiting and returns 429 after maxRequests", async () => {
     const testApp = express();
     testApp.use(express.json({ limit: "32kb" }));

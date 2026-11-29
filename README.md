@@ -69,7 +69,7 @@ The engine groups and prioritizes recommendations, then explains the triggering 
 
 ## Gemini integration and direct impact
 
-Gemini is an optional conversational layer for questions about the displayed conditions and recommendations. The browser sends the message and selected context to the backend. The backend validates and limits the request, constructs the Gemini request, and sends the API key in the x-goog-api-key header. The key is read from GEMINI_API_KEY on the server and is never intended for a VITE_ variable or frontend bundle. Chat requests are rate-limited and upstream calls have a timeout.
+Gemini is an optional conversational layer for questions about the displayed conditions and recommendations. The browser sends the message and selected context to the backend. The backend validates and limits the request, constructs the Gemini request, and sends the API key in the x-goog-api-key header. The key is read from GEMINI_API_KEY on the server and is never intended for a VITE_ variable or frontend bundle. Chat requests are rate-limited and Gemini calls have an 8-second timeout. If Gemini is not configured or cannot reply, the backend returns clearly labeled local guidance based on relevant dashboard recommendations and available readings.
 
 The system instruction tells Gemini to use supplied values, identify the AQI scale, acknowledge unavailable or stale data, avoid medical diagnosis, and keep guidance concise. The deterministic engine remains available without Gemini.
 
@@ -102,7 +102,7 @@ Create local environment files from the templates.
     Copy-Item backend\.env.example backend\.env
     Copy-Item frontend\.env.example frontend\.env
 
-Set GEMINI_API_KEY in backend/.env to a key you control to enable chat. Gemini is optional; the air-quality dashboard and deterministic recommendation engine do not require it. Do not put secrets in frontend variables or commit local .env files.
+Set GEMINI_API_KEY in backend/.env to enable Gemini-powered replies. Without a working key or upstream connection, chat still provides clearly labeled local guidance from the household recommendations and current dashboard context. Do not put secrets in frontend variables or commit local .env files.
 
 ## Environment variables
 

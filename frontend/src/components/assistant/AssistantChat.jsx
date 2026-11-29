@@ -26,6 +26,7 @@ export default function AssistantChat({
     checked: false,
     configured: true,
     model: null,
+    available: null,
   });
 
   const isOffline = !isOnline || apiStatus === "offline";
@@ -104,26 +105,22 @@ export default function AssistantChat({
           meta: {
             model: response.model,
             dataStatus: response.dataStatus,
+            source: response.source,
           },
         },
       ]);
+      setAiStatus((prev) => ({
+        ...prev,
+        available: response.source === "gemini",
+        model: response.source === "gemini" ? response.model : prev.model,
+      }));
     } catch (error) {
       setLastFailedPrompt(trimmed);
-      if (error.code === "AI_NOT_CONFIGURED" || error.status === 503) {
-        setAiStatus((prev) => ({ ...prev, checked: true, configured: false }));
-        setErrorState({
-          variant: "unavailable",
-          title: "Gemini AI key not configured on server",
-          message:
-            "Add GEMINI_API_KEY in backend/.env to enable live Gemini replies. The deterministic recommendation engine above continues working normally.",
-        });
-      } else {
-        setErrorState({
-          variant: "error",
-          title: "Unable to get Gemini AI response",
-          message: `${error.message || "AI service unavailable right now."} Deterministic recommendations above remain available.`,
-        });
-      }
+      setErrorState({
+        variant: "error",
+        title: "Unable to process this question",
+        message: error.message || "The chat request could not be completed. Your action plan remains available.",
+      });
     } finally {
       setIsSending(false);
     }
@@ -144,14 +141,16 @@ export default function AssistantChat({
   const badgeProps = isOffline
     ? { status: "offline", label: "Offline" }
     : aiStatus.checked && !aiStatus.configured
-      ? { status: "neutral", label: "Key Required" }
-      : { status: "online", label: aiStatus.model || "Gemini Ready" };
+      ? { status: "neutral", label: "Local mode" }
+      : aiStatus.available === false
+        ? { status: "neutral", label: "Local mode" }
+        : { status: "online", label: aiStatus.model || "Gemini Ready" };
 
   return (
     <Card
       id="assistant-chat-heading"
       title="SmogSathi AI Assistant"
-      subtitle={`Powered by Gemini · Context: ${selectedLocation.label}`}
+      subtitle={`Urban air-quality and family guidance · Context: ${selectedLocation.label}`}
       icon={MessageSquareIcon}
       headerAction={
         <div className="flex items-center gap-2">
@@ -176,8 +175,8 @@ export default function AssistantChat({
         {aiStatus.checked && !aiStatus.configured && !isOffline && (
           <StateNotice
             variant="unavailable"
-            title="Gemini API key not configured in backend/.env"
-            message="Set GEMINI_API_KEY on the backend server to activate conversational replies. Your deterministic action plan, indoor air, and commute recommendations remain active."
+            title="Gemini is not configured; local guidance is active"
+            message="Set GEMINI_API_KEY on the backend server for Gemini replies. You can still ask questions and receive guidance from your dashboard context."
           />
         )}
 
@@ -196,7 +195,7 @@ export default function AssistantChat({
           {messages.length === 0 ? (
             <div className="space-y-3">
               <p className="text-xs font-medium text-slate-600">
-                Ask Gemini about your local air quality, daily routines, indoor
+                Ask about your local air quality, daily routines, indoor
                 air hacks, or sustainable travel alternatives:
               </p>
               <div className="flex flex-col gap-2">
@@ -230,7 +229,9 @@ export default function AssistantChat({
                   <p>{msg.text}</p>
                   {msg.meta?.model && (
                     <p className="mt-2 border-t border-slate-100 pt-1 text-[10px] font-medium text-slate-500">
-                      {msg.meta.model} · Context AQI: {msg.meta.dataStatus}
+                      {msg.meta.source === "local"
+                        ? "Local guidance | Gemini unavailable"
+                        : msg.meta.model} | Context AQI: {msg.meta.dataStatus}
                     </p>
                   )}
                 </div>
@@ -241,7 +242,7 @@ export default function AssistantChat({
           {isSending && (
             <div className="flex justify-start">
               <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600">
-                Generating tailored guidance with Gemini...
+                Preparing tailored guidance...
               </div>
             </div>
           )}
