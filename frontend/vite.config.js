@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     define: {
-      "import.meta.env.API_BASE_URL": JSON.stringify(env.BASE_URL || "/api/v1"),
+      "import.meta.env.API_BASE_URL": JSON.stringify(env.API_BASE_URL || "/api/v1"),
     },
     plugins: [react(), tailwindcss()],
     server: {
