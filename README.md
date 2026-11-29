@@ -115,7 +115,7 @@ Set GEMINI_API_KEY in backend/.env to enable Gemini-powered replies. Without a w
 | GEMINI_MODEL | Backend | Gemini model name | gemini-3.8-flash |
 | OPEN_METEO_AQI_BASE_URL | Backend | Air-quality API endpoint | Open-Meteo Air Quality API |
 | OPEN_METEO_GEOCODING_BASE_URL | Backend | Geocoding API endpoint | Open-Meteo Geocoding API |
-| VITE_API_BASE_URL | Frontend | Backend API base path | /api/v1 |
+| BASE_URL | Frontend | Backend API base path | /api/v1 |
 
 Vite exposes VITE_ variables to browser code. Never store credentials in them.
 
