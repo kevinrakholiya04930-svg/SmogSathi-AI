@@ -1,7 +1,8 @@
+import express from "express";
 import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 
-const app = createApp();
+const app = createApp(express());
 
 // Vercel consumes the Express app as a serverless handler. Keep the listener
 // for local development and traditional Node deployments.

@@ -8,14 +8,12 @@ import apiRouter from "./routes/index.js";
 /**
  * Creates and configures the Express application instance.
  */
-export function createApp() {
-  const app = express();
-
+export function createApp(app = express()) {
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(
     cors({
-      origin: [env.corsOrigin, "https://smog-sathi-ai-d7gu.vercel.app/api/v1"],
+      origin: [env.corsOrigin, "https://smog-sathi-ai.vercel.app/"],
       methods: ["GET", "POST", "OPTIONS"],
     })
   );
